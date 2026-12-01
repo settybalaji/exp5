@@ -1,27 +1,62 @@
+
 pipeline {
-agent any
+    agent any
 
-stages {
-stage('Build Docker Image') {
-steps {
-bat 'docker build -t nehapmca/demobook:v1 .'
-}
-}
+    stages {
 
-stage('Push Docker Image') {
-steps {
-withCredentials([usernamePassword(credentialsId: 'dockerhub_credentials',
-usernameVariable: 'USERNAME', passwordVariable: 'PASSWORD')]) {
-bat 'docker login -u %USERNAME% -p %PASSWORD%'
-bat 'docker push nehapmca/demobook:v1'
-}
-}
-}
+        stage('Checkout') {
+            steps {
+                git branch: 'main',
+                    url: 'https://github.com/settybalaji/exp5.git'
+            }
+        }
 
-stage('Run Container') {
-steps {
-bat 'docker run -d -p 7070:80 nehapmca/demobook:v1'
-}
-}
-}
+        stage('Build Docker Image') {
+            steps {
+                sh 'docker build -t nehapmca/demobook:v1 .'
+            }
+        }
+
+        stage('Push Docker Image') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub_credentials',
+                        usernameVariable: 'USERNAME',
+                        passwordVariable: 'PASSWORD'
+                    )
+                ]) {
+                    sh '''
+                        echo "$PASSWORD" | docker login \
+                        -u "$USERNAME" --password-stdin
+
+                        docker push nehapmca/demobook:v1
+                    '''
+                }
+            }
+        }
+
+        stage('Run Container') {
+            steps {
+                sh '''
+                    docker rm -f demobook-container || true
+
+                    docker run -d \
+                        --name demobook-container \
+                        -p 7070:80 \
+                        nehapmca/demobook:v1
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Docker Pipeline Completed Successfully!'
+        }
+
+        failure {
+            echo 'Docker Pipeline Failed. Check Console Output.'
+        }
+    }
 }
