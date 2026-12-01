@@ -1,5 +1,5 @@
-FROM nginx:alpine
+FROM httpd:latest
 
-COPY index.html /usr/share/nginx/html/index.html
+COPY index.html /usr/local/apache2/htdocs/
 
 EXPOSE 80
